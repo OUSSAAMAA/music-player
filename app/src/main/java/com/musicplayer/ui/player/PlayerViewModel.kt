@@ -101,10 +101,13 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    fun playSong(song: Song) {
-        val startIndex = playlist.indexOf(song).coerceAtLeast(0)
+    fun playSong(song: Song, queue: List<Song> = emptyList()) {
+        val activeQueue = queue.ifEmpty { playlist }
+        val startIndex = activeQueue.indexOf(song).coerceAtLeast(0)
+        // Keep songMap in sync so onMediaItemTransition can resolve the song title
+        songMap = activeQueue.associateBy { it.uri.toString() }
         controller?.apply {
-            setMediaItems(playlist.map { MediaItem.fromUri(it.uri) }, startIndex, 0L)
+            setMediaItems(activeQueue.map { MediaItem.fromUri(it.uri) }, startIndex, 0L)
             prepare()
             play()
         }
@@ -112,7 +115,7 @@ class PlayerViewModel @Inject constructor(
             currentSong = song,
             isPlaying = true,
             hasPrevious = startIndex > 0,
-            hasNext = startIndex < playlist.lastIndex,
+            hasNext = startIndex < activeQueue.lastIndex,
         )
     }
 

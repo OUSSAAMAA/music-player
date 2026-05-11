@@ -62,7 +62,7 @@ import com.musicplayer.ui.theme.TextSecondary
 @Composable
 fun PlaylistDetailScreen(
     onBack: () -> Unit,
-    onSongClick: (Song) -> Unit,
+    onSongClick: (song: Song, queue: List<Song>) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlaylistDetailViewModel = hiltViewModel(),
 ) {
@@ -142,7 +142,7 @@ fun PlaylistDetailScreen(
                 items(songs, key = { it.id }) { song ->
                     PlaylistSongRow(
                         song = song,
-                        onClick = { onSongClick(song) },
+                        onClick = { onSongClick(song, songs) },
                         onRemove = { viewModel.removeSong(song.id) },
                     )
                     HorizontalDivider(color = Color.White.copy(alpha = 0.05f), thickness = 0.5.dp)

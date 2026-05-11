@@ -165,12 +165,11 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                         }
-                        composable<PlaylistDetailRoute> { backStack ->
-                            val route = backStack.toRoute<PlaylistDetailRoute>()
+                        composable<PlaylistDetailRoute> {
                             PlaylistDetailScreen(
                                 onBack = { navController.popBackStack() },
-                                onSongClick = { song ->
-                                    playerViewModel.playSong(song)
+                                onSongClick = { song, queue ->
+                                    playerViewModel.playSong(song, queue)
                                     showFullPlayer = true
                                 },
                             )
