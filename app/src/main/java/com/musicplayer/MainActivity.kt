@@ -6,14 +6,16 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -38,9 +40,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.musicplayer.ui.library.LibraryScreen
+import com.musicplayer.ui.library.LibraryViewModel
 import com.musicplayer.ui.player.MiniPlayer
 import com.musicplayer.ui.player.NowPlayingSheet
 import com.musicplayer.ui.player.PlayerViewModel
+import com.musicplayer.ui.player.QueueSheet
 import com.musicplayer.ui.playlists.PlaylistDetailScreen
 import com.musicplayer.ui.playlists.PlaylistsScreen
 import com.musicplayer.ui.theme.MusicPlayerTheme
@@ -58,9 +62,15 @@ import kotlinx.serialization.Serializable
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    // Activity-scoped so the permission callback can call loadSongs() on the same instance
+    // that LibraryScreen uses.
+    private val libraryViewModel: LibraryViewModel by viewModels()
+
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* LibraryViewModel reloads on init */ }
+    ) { granted ->
+        if (granted) libraryViewModel.loadSongs()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,6 +87,7 @@ class MainActivity : ComponentActivity() {
                 val playerViewModel: PlayerViewModel = hiltViewModel()
                 val playerState by playerViewModel.state.collectAsStateWithLifecycle()
                 var showFullPlayer by rememberSaveable { mutableStateOf(false) }
+                var showQueue by rememberSaveable { mutableStateOf(false) }
 
                 val navBackStack by navController.currentBackStackEntryAsState()
                 val currentDestination = navBackStack?.destination
@@ -90,11 +101,11 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     containerColor = NightBlack,
                     bottomBar = {
-                        androidx.compose.foundation.layout.Column {
+                        Column {
                             AnimatedVisibility(
                                 visible = playerState.currentSong != null,
                                 enter = slideInVertically(initialOffsetY = { it }),
-                                exit = slideOutVertically(targetOffsetY = { it }),
+                                exit  = slideOutVertically(targetOffsetY = { it }),
                             ) {
                                 MiniPlayer(
                                     state = playerState,
@@ -121,9 +132,7 @@ class MainActivity : ComponentActivity() {
                                                 restoreState = true
                                             }
                                         },
-                                        icon = {
-                                            Icon(icon, contentDescription = label)
-                                        },
+                                        icon = { Icon(icon, contentDescription = label) },
                                         label = {
                                             Text(
                                                 label,
@@ -131,9 +140,9 @@ class MainActivity : ComponentActivity() {
                                             )
                                         },
                                         colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = Purple300,
-                                            selectedTextColor = Purple300,
-                                            indicatorColor = Purple300.copy(alpha = 0.15f),
+                                            selectedIconColor   = Purple300,
+                                            selectedTextColor   = Purple300,
+                                            indicatorColor      = Purple300.copy(alpha = 0.15f),
                                             unselectedIconColor = TextSecondary,
                                             unselectedTextColor = TextSecondary,
                                         ),
@@ -146,12 +155,11 @@ class MainActivity : ComponentActivity() {
                     NavHost(
                         navController = navController,
                         startDestination = LibraryRoute,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding),
+                        modifier = Modifier.fillMaxSize().padding(padding),
                     ) {
                         composable<LibraryRoute> {
                             LibraryScreen(
+                                viewModel = libraryViewModel,
                                 onSongClick = { song ->
                                     playerViewModel.playSong(song)
                                     showFullPlayer = true
@@ -187,6 +195,16 @@ class MainActivity : ComponentActivity() {
                         onSeek = playerViewModel::seekTo,
                         onToggleShuffle = playerViewModel::toggleShuffle,
                         onCycleRepeat = playerViewModel::cycleRepeat,
+                        onOpenQueue = { showQueue = true },
+                    )
+                }
+
+                if (showQueue) {
+                    QueueSheet(
+                        state = playerState,
+                        onDismiss = { showQueue = false },
+                        onJumpTo = playerViewModel::jumpToQueueItem,
+                        onRemove = playerViewModel::removeFromQueue,
                     )
                 }
             }

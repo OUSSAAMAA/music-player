@@ -10,4 +10,5 @@ data class Song(
     val duration: Long, // milliseconds
     val uri: Uri,
     val albumArtUri: Uri?,
+    val dateAdded: Long = 0L, // seconds since epoch (from MediaStore)
 )

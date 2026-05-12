@@ -22,8 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -81,6 +81,7 @@ fun NowPlayingSheet(
     onSeek: (Long) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onOpenQueue: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -106,6 +107,7 @@ fun NowPlayingSheet(
             onSeek = onSeek,
             onToggleShuffle = onToggleShuffle,
             onCycleRepeat = onCycleRepeat,
+            onOpenQueue = onOpenQueue,
         )
     }
 }
@@ -120,6 +122,7 @@ private fun FullPlayerContent(
     onSeek: (Long) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
+    onOpenQueue: () -> Unit,
 ) {
     // Vinyl rotation — continues from where it stopped when paused
     val rotation = remember { Animatable(0f) }
@@ -167,8 +170,8 @@ private fun FullPlayerContent(
                 color = TextSecondary,
             )
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { /* favourite — Phase 3 */ }) {
-                Icon(Icons.Default.FavoriteBorder, contentDescription = "Favourite", tint = TextSecondary)
+            IconButton(onClick = onOpenQueue) {
+                Icon(Icons.Default.QueueMusic, contentDescription = "Queue", tint = TextSecondary)
             }
         }
 

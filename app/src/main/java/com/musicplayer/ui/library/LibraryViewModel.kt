@@ -12,11 +12,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+enum class SortOrder(val label: String) {
+    TITLE("Title"),
+    ARTIST("Artist"),
+    ALBUM("Album"),
+    DATE_ADDED("Date added"),
+    DURATION("Duration"),
+}
 
 sealed interface LibraryEvent {
     data class RequestSystemDelete(val intentSender: IntentSender) : LibraryEvent
@@ -28,8 +37,22 @@ class LibraryViewModel @Inject constructor(
     private val playlistRepository: PlaylistRepository,
 ) : ViewModel() {
 
-    private val _songs = MutableStateFlow<List<Song>>(emptyList())
-    val songs = _songs.asStateFlow()
+    private val _rawSongs = MutableStateFlow<List<Song>>(emptyList())
+    private val _searchQuery = MutableStateFlow("")
+    private val _sortOrder = MutableStateFlow(SortOrder.TITLE)
+
+    val searchQuery = _searchQuery.asStateFlow()
+    val sortOrder = _sortOrder.asStateFlow()
+
+    val songs: kotlinx.coroutines.flow.StateFlow<List<Song>> =
+        combine(_rawSongs, _searchQuery, _sortOrder) { raw, query, sort ->
+            raw.filter { song ->
+                query.isBlank() ||
+                song.title.contains(query, ignoreCase = true) ||
+                song.artist.contains(query, ignoreCase = true) ||
+                song.album.contains(query, ignoreCase = true)
+            }.sortedWith(comparatorFor(sort))
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading = _isLoading.asStateFlow()
@@ -51,17 +74,21 @@ class LibraryViewModel @Inject constructor(
     fun loadSongs() {
         viewModelScope.launch {
             _isLoading.value = true
-            _songs.value = repository.getAllSongs()
+            _rawSongs.value = repository.getAllSongs()
             _isLoading.value = false
         }
     }
+
+    fun setSearchQuery(query: String) { _searchQuery.value = query }
+
+    fun setSortOrder(order: SortOrder) { _sortOrder.value = order }
 
     fun toggleSelection(id: Long) {
         _selectedIds.update { current -> if (id in current) current - id else current + id }
     }
 
     fun selectAll() {
-        _selectedIds.value = _songs.value.map { it.id }.toSet()
+        _selectedIds.value = songs.value.map { it.id }.toSet()
     }
 
     fun clearSelection() {
@@ -94,5 +121,13 @@ class LibraryViewModel @Inject constructor(
             playlistRepository.addSongsToPlaylist(playlistId, ids)
             clearSelection()
         }
+    }
+
+    private fun comparatorFor(sort: SortOrder): Comparator<Song> = when (sort) {
+        SortOrder.TITLE      -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+        SortOrder.ARTIST     -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.artist }
+        SortOrder.ALBUM      -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.album }
+        SortOrder.DATE_ADDED -> compareByDescending { it.dateAdded }
+        SortOrder.DURATION   -> compareByDescending { it.duration }
     }
 }
