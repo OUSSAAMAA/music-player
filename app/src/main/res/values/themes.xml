@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MusicPlayer" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Dark window + system bars so there's no white flash on launch and the
+         status/navigation bars match the app's black UI. -->
+    <style name="Theme.MusicPlayer" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF000000</item>
+        <item name="android:statusBarColor">#FF000000</item>
+        <item name="android:navigationBarColor">#FF16161F</item>
+    </style>
 </resources>

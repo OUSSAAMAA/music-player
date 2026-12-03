@@ -18,6 +18,8 @@ val NightBorder = Color(0xFF2A2A3A)
 val TextPrimary  = Color(0xFFEFEDF5)
 val TextSecondary = Color(0xFF9896A8)
 val ErrorRed    = Color(0xFFFF6B6B)
+val FavoriteRed = Color(0xFFFF4D6D)
+val SuccessGreen = Color(0xFF4ADE80)
 
 private val ColorScheme = darkColorScheme(
     primary          = Purple300,

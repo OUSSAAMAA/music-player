@@ -1,37 +1,39 @@
 package com.musicplayer.ui.library
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,31 +59,33 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.musicplayer.data.Playlist
 import com.musicplayer.domain.model.Song
-import com.musicplayer.ui.components.AlbumArt
-import com.musicplayer.ui.player.formatDuration
+import com.musicplayer.ui.components.EmptyState
+import com.musicplayer.ui.components.PlayShuffleHeader
+import com.musicplayer.ui.components.SongRow
 import com.musicplayer.ui.playlists.PlaylistsViewModel
 import com.musicplayer.ui.theme.NightBlack
 import com.musicplayer.ui.theme.NightCard
 import com.musicplayer.ui.theme.Purple300
 import com.musicplayer.ui.theme.TextSecondary
-import androidx.hilt.navigation.compose.hiltViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(
-    onSongClick: (Song) -> Unit,
+    onSongClick: (song: Song, queue: List<Song>) -> Unit,
+    onShuffleAll: (queue: List<Song>) -> Unit,
+    onOpenDownloads: () -> Unit,
+    currentSongId: Long?,
+    isPlaying: Boolean,
     viewModel: LibraryViewModel,
     modifier: Modifier = Modifier,
     playlistsViewModel: PlaylistsViewModel = hiltViewModel(),
@@ -92,6 +96,7 @@ fun LibraryScreen(
     val isSelectionMode by viewModel.isSelectionMode.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
+    val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val playlists by playlistsViewModel.playlists.collectAsStateWithLifecycle()
 
     var searchActive by rememberSaveable { mutableStateOf(false) }
@@ -114,11 +119,26 @@ fun LibraryScreen(
         }
     }
 
+    LaunchedEffect(searchActive) {
+        if (searchActive) searchFocusRequester.requestFocus()
+    }
+
+    // Back exits selection / search before leaving the screen.
+    BackHandler(enabled = isSelectionMode) { viewModel.clearSelection() }
+    BackHandler(enabled = searchActive && !isSelectionMode) {
+        searchActive = false
+        viewModel.setSearchQuery("")
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
+            windowInsets = WindowInsets(0),
             navigationIcon = {
-                if (searchActive) {
-                    IconButton(onClick = {
+                when {
+                    isSelectionMode -> IconButton(onClick = viewModel::clearSelection) {
+                        Icon(Icons.Default.Close, "Cancel selection")
+                    }
+                    searchActive -> IconButton(onClick = {
                         searchActive = false
                         viewModel.setSearchQuery("")
                     }) {
@@ -128,31 +148,31 @@ fun LibraryScreen(
             },
             title = {
                 when {
-                    searchActive -> {
-                        TextField(
-                            value = searchQuery,
-                            onValueChange = viewModel::setSearchQuery,
-                            placeholder = { Text("Search songs, artists, albums…", color = TextSecondary) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { /* keep keyboard, list updates live */ }),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                cursorColor = Purple300,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(searchFocusRequester)
-                                .onGloballyPositioned { searchFocusRequester.requestFocus() },
-                        )
-                    }
                     isSelectionMode -> Text("${selectedIds.size} selected", fontWeight = FontWeight.SemiBold)
-                    else -> Text("My Library", fontWeight = FontWeight.Bold)
+                    searchActive -> TextField(
+                        value = searchQuery,
+                        onValueChange = viewModel::setSearchQuery,
+                        placeholder = { Text("Songs, artists, albums…", color = TextSecondary) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            cursorColor = Purple300,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(searchFocusRequester),
+                    )
+                    else -> Text(
+                        "Library",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             },
             actions = {
@@ -161,30 +181,48 @@ fun LibraryScreen(
                         IconButton(onClick = viewModel::selectAll) {
                             Icon(Icons.Default.SelectAll, "Select all")
                         }
+                        IconButton(onClick = viewModel::addSelectedToFavorites) {
+                            Icon(Icons.Default.FavoriteBorder, "Add to favorites")
+                        }
                         IconButton(onClick = { showAddToPlaylist = true }) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to playlist")
                         }
                         IconButton(onClick = viewModel::requestDelete) {
                             Icon(Icons.Default.Delete, "Delete", tint = MaterialTheme.colorScheme.error)
                         }
-                        IconButton(onClick = viewModel::clearSelection) {
-                            Icon(Icons.Default.Close, "Cancel")
+                    }
+                    searchActive -> if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                            Icon(Icons.Default.Close, "Clear search", tint = Color.White)
                         }
                     }
-                    !searchActive -> {
+                    else -> {
+                        IconButton(onClick = { searchActive = true }) {
+                            Icon(Icons.Default.Search, "Search", tint = Color.White)
+                        }
                         Box {
                             IconButton(onClick = { showSortMenu = true }) {
-                                Icon(Icons.Default.Sort, "Sort", tint = Color.White)
+                                Icon(Icons.AutoMirrored.Filled.Sort, "Sort", tint = Color.White)
                             }
                             DropdownMenu(
                                 expanded = showSortMenu,
                                 onDismissRequest = { showSortMenu = false },
                             ) {
+                                Text(
+                                    "SORT BY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
                                 for (order in SortOrder.entries) {
                                     DropdownMenuItem(
                                         text = {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(order.label, color = Color.White, modifier = Modifier.weight(1f))
+                                                Text(
+                                                    order.label,
+                                                    color = if (sortOrder == order) Purple300 else Color.White,
+                                                    modifier = Modifier.weight(1f),
+                                                )
                                                 if (sortOrder == order) {
                                                     Icon(Icons.Default.Check, null, tint = Purple300, modifier = Modifier.size(16.dp))
                                                 }
@@ -198,20 +236,13 @@ fun LibraryScreen(
                                 }
                             }
                         }
-                        IconButton(onClick = { searchActive = true }) {
-                            Icon(Icons.Default.Search, "Search", tint = Color.White)
-                        }
-                    }
-                    searchActive && searchQuery.isNotEmpty() -> {
-                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                            Icon(Icons.Default.Close, "Clear search", tint = Color.White)
-                        }
                     }
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = if (isSelectionMode) NightCard else NightBlack,
                 titleContentColor = Color.White,
+                navigationIconContentColor = Color.White,
                 actionIconContentColor = Color.White,
             ),
         )
@@ -220,28 +251,52 @@ fun LibraryScreen(
             isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Purple300)
             }
-            songs.isEmpty() && searchQuery.isBlank() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No music found on device", color = TextSecondary)
-            }
-            songs.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No results for \"$searchQuery\"", color = TextSecondary)
-            }
+            songs.isEmpty() && searchQuery.isBlank() -> EmptyState(
+                icon = Icons.Default.LibraryMusic,
+                title = "No music yet",
+                hint = "Copy songs to your phone, or download audio from a YouTube link.",
+                action = {
+                    TextButton(onClick = onOpenDownloads) {
+                        Text("Download from YouTube", color = Purple300, fontWeight = FontWeight.SemiBold)
+                    }
+                },
+            )
+            songs.isEmpty() -> EmptyState(
+                icon = Icons.Default.SearchOff,
+                title = "No results",
+                hint = "Nothing matches \"$searchQuery\"",
+            )
             else -> LazyColumn(Modifier.fillMaxSize()) {
+                if (!isSelectionMode) {
+                    item(key = "header") {
+                        PlayShuffleHeader(
+                            songCount = songs.size,
+                            onPlayAll = { onSongClick(songs.first(), songs) },
+                            onShuffle = { onShuffleAll(songs) },
+                        )
+                    }
+                }
                 items(songs, key = { it.id }) { song ->
                     SongRow(
                         song = song,
+                        isFavorite = song.id in favoriteIds,
+                        onToggleFavorite = { viewModel.toggleFavorite(song) },
+                        isCurrent = song.id == currentSongId,
+                        isPlaying = isPlaying,
                         isSelected = song.id in selectedIds,
                         isSelectionMode = isSelectionMode,
-                        modifier = Modifier.combinedClickable(
-                            onClick = {
-                                if (isSelectionMode) viewModel.toggleSelection(song.id)
-                                else onSongClick(song)
-                            },
-                            onLongClick = { viewModel.toggleSelection(song.id) },
-                        ),
+                        modifier = Modifier
+                            .animateItem()
+                            .combinedClickable(
+                                onClick = {
+                                    if (isSelectionMode) viewModel.toggleSelection(song.id)
+                                    else onSongClick(song, songs)
+                                },
+                                onLongClick = { viewModel.toggleSelection(song.id) },
+                            ),
                     )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.05f), thickness = 0.5.dp)
                 }
+                item { Spacer(Modifier.height(16.dp)) }
             }
         }
     }
@@ -284,6 +339,7 @@ private fun AddToPlaylistSheet(
             TextButton(
                 onClick = onCreateNew,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                shape = RoundedCornerShape(12.dp),
             ) {
                 Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null, tint = Purple300)
                 Spacer(Modifier.width(12.dp))
@@ -295,6 +351,7 @@ private fun AddToPlaylistSheet(
                     TextButton(
                         onClick = { onSelect(playlist) },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                             Text(playlist.name, color = Color.White)
@@ -304,52 +361,5 @@ private fun AddToPlaylistSheet(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SongRow(
-    song: Song,
-    isSelected: Boolean,
-    isSelectionMode: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val rowBg by animateColorAsState(
-        targetValue = if (isSelected) Purple300.copy(alpha = 0.12f) else Color.Transparent,
-        label = "row_bg",
-    )
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(rowBg)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(modifier = Modifier.size(52.dp)) {
-            AlbumArt(uri = song.albumArtUri, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)))
-            if (isSelected) {
-                Box(
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Default.CheckCircle, null, tint = Purple300, modifier = Modifier.size(28.dp))
-                }
-            }
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = song.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isSelected) Purple300 else Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(text = song.artist, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.width(12.dp))
-        Text(formatDuration(song.duration), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
     }
 }

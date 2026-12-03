@@ -3,6 +3,7 @@ package com.musicplayer.ui.library
 import android.content.IntentSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.musicplayer.data.FavoritesRepository
 import com.musicplayer.data.MediaStoreRepository
 import com.musicplayer.data.PlaylistRepository
 import com.musicplayer.domain.model.Song
@@ -35,9 +36,11 @@ sealed interface LibraryEvent {
 class LibraryViewModel @Inject constructor(
     private val repository: MediaStoreRepository,
     private val playlistRepository: PlaylistRepository,
+    private val favoritesRepository: FavoritesRepository,
 ) : ViewModel() {
 
-    private val _rawSongs = MutableStateFlow<List<Song>>(emptyList())
+    // Live list: refreshes by itself after downloads, deletions, or the permission grant.
+    private val _rawSongs = repository.songs
     private val _searchQuery = MutableStateFlow("")
     private val _sortOrder = MutableStateFlow(SortOrder.TITLE)
 
@@ -54,8 +57,13 @@ class LibraryViewModel @Inject constructor(
             }.sortedWith(comparatorFor(sort))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _isLoading = MutableStateFlow(true)
-    val isLoading = _isLoading.asStateFlow()
+    val isLoading = repository.songs
+        .map { false }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    val favoriteIds = favoritesRepository.favoriteIds
+        .map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
     val selectedIds = _selectedIds.asStateFlow()
@@ -67,16 +75,11 @@ class LibraryViewModel @Inject constructor(
     private val _events = MutableSharedFlow<LibraryEvent>(extraBufferCapacity = 1)
     val events: SharedFlow<LibraryEvent> = _events
 
-    init {
-        loadSongs()
-    }
+    /** Re-query MediaStore (e.g. right after the storage permission is granted). */
+    fun loadSongs() = repository.refresh()
 
-    fun loadSongs() {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _rawSongs.value = repository.getAllSongs()
-            _isLoading.value = false
-        }
+    fun toggleFavorite(song: Song) {
+        viewModelScope.launch { favoritesRepository.toggle(song.id) }
     }
 
     fun setSearchQuery(query: String) { _searchQuery.value = query }
@@ -103,8 +106,7 @@ class LibraryViewModel @Inject constructor(
             if (intentSender != null) {
                 _events.emit(LibraryEvent.RequestSystemDelete(intentSender))
             } else {
-                clearSelection()
-                loadSongs()
+                clearSelection() // MediaStore observer refreshes the list
             }
         }
     }
@@ -112,6 +114,16 @@ class LibraryViewModel @Inject constructor(
     fun onSystemDeleteConfirmed() {
         clearSelection()
         loadSongs()
+    }
+
+    fun addSelectedToFavorites() {
+        val ids = _selectedIds.value
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val current = favoriteIds.value
+            ids.filterNot { it in current }.forEach { favoritesRepository.toggle(it) }
+            clearSelection()
+        }
     }
 
     fun addSelectedToPlaylist(playlistId: Long) {

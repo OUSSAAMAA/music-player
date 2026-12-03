@@ -1,23 +1,75 @@
 package com.musicplayer.data
 
-import android.app.PendingIntent
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.IntentSender
+import android.database.ContentObserver
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import com.musicplayer.domain.model.Song
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@OptIn(FlowPreview::class)
 @Singleton
 class MediaStoreRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val manualRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /**
+     * All songs on the device, re-queried automatically whenever MediaStore changes
+     * (new download, deletion, files copied over USB…) or [refresh] is called.
+     */
+    val songs: SharedFlow<List<Song>> =
+        merge(observeMediaStoreChanges(), manualRefresh)
+            .onStart { emit(Unit) }
+            .debounce(250)
+            .map { runCatching { getAllSongs() }.getOrDefault(emptyList()) }
+            .shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    /** Force a re-query, e.g. right after the storage permission is granted. */
+    fun refresh() {
+        manualRefresh.tryEmit(Unit)
+    }
+
+    private fun observeMediaStoreChanges(): Flow<Unit> = callbackFlow {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                trySend(Unit)
+            }
+        }
+        context.contentResolver.registerContentObserver(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer,
+        )
+        awaitClose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+
     suspend fun getAllSongs(): List<Song> = withContext(Dispatchers.IO) {
         val songs = mutableListOf<Song>()
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
@@ -47,9 +99,9 @@ class MediaStoreRepository @Inject constructor(
                 val albumId = cursor.getLong(albumIdCol)
                 songs += Song(
                     id          = id,
-                    title       = cursor.getString(titleCol),
-                    artist      = cursor.getString(artistCol),
-                    album       = cursor.getString(albumCol),
+                    title       = cursor.getString(titleCol) ?: "Unknown",
+                    artist      = cursor.getString(artistCol)?.takeUnless { it == "<unknown>" } ?: "Unknown artist",
+                    album       = cursor.getString(albumCol) ?: "",
                     duration    = cursor.getLong(durationCol),
                     uri         = ContentUris.withAppendedId(collection, id),
                     albumArtUri = Uri.parse("content://media/external/audio/albumart/$albumId"),
@@ -73,4 +125,77 @@ class MediaStoreRepository @Inject constructor(
             null
         }
     }
+
+    /**
+     * Saves an audio stream into the public `Music/MusicPlayer` folder so it shows up in
+     * this app's library (and any other music app). [writeTo] copies the bytes.
+     */
+    suspend fun saveAudio(
+        title: String,
+        artist: String,
+        extension: String,
+        mimeType: String,
+        writeTo: suspend (java.io.OutputStream) -> Unit,
+    ): Uri = withContext(Dispatchers.IO) {
+        val fileName = "${title.toSafeFileName()}.$extension"
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val values = ContentValues().apply {
+                put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
+                put(MediaStore.Audio.Media.TITLE, title)
+                put(MediaStore.Audio.Media.ARTIST, artist)
+                put(MediaStore.Audio.Media.IS_MUSIC, 1)
+                put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$DOWNLOAD_FOLDER")
+                put(MediaStore.Audio.Media.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(collection, values)
+                ?: error("Couldn't create the file in Music/$DOWNLOAD_FOLDER")
+            try {
+                resolver.openOutputStream(uri)?.use { writeTo(it) }
+                    ?: error("Couldn't open the file for writing")
+                // Publishing triggers a media scan, which resets title/artist from the file's
+                // (empty) tags. Re-applying them helps on some Android versions; newer ones
+                // ignore it (title still comes out right because it's the file name).
+                resolver.update(uri, ContentValues().apply {
+                    put(MediaStore.Audio.Media.IS_PENDING, 0)
+                }, null, null)
+                runCatching {
+                    resolver.update(uri, ContentValues().apply {
+                        put(MediaStore.Audio.Media.TITLE, title)
+                        put(MediaStore.Audio.Media.ARTIST, artist)
+                    }, null, null)
+                }
+                uri
+            } catch (e: Throwable) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw e
+            }
+        } else {
+            // Android 8–9: write directly (needs WRITE_EXTERNAL_STORAGE), then index it.
+            @Suppress("DEPRECATION")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), DOWNLOAD_FOLDER)
+            dir.mkdirs()
+            var file = File(dir, fileName)
+            var n = 1
+            while (file.exists()) file = File(dir, "${title.toSafeFileName()} (${n++}).$extension")
+            try {
+                file.outputStream().use { writeTo(it) }
+            } catch (e: Throwable) {
+                file.delete()
+                throw e
+            }
+            MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf(mimeType), null)
+            Uri.fromFile(file)
+        }
+    }
+
+    companion object {
+        const val DOWNLOAD_FOLDER = "MusicPlayer"
+    }
 }
+
+private fun String.toSafeFileName(): String =
+    replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().take(120).ifBlank { "audio" }

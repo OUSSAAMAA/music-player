@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,13 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -52,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -64,7 +68,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.musicplayer.ui.components.AlbumArt
+import com.musicplayer.ui.components.HeartButton
 import com.musicplayer.ui.theme.NightBlack
+import com.musicplayer.ui.theme.NightCard
 import com.musicplayer.ui.theme.Purple300
 import com.musicplayer.ui.theme.TextSecondary
 
@@ -82,6 +88,8 @@ fun NowPlayingSheet(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -108,10 +116,13 @@ fun NowPlayingSheet(
             onToggleShuffle = onToggleShuffle,
             onCycleRepeat = onCycleRepeat,
             onOpenQueue = onOpenQueue,
+            isFavorite = isFavorite,
+            onToggleFavorite = onToggleFavorite,
         )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FullPlayerContent(
     state: PlayerState,
@@ -123,6 +134,8 @@ private fun FullPlayerContent(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
 ) {
     // Vinyl rotation — continues from where it stopped when paused
     val rotation = remember { Animatable(0f) }
@@ -147,6 +160,26 @@ private fun FullPlayerContent(
     val displayPosition =
         if (isDragging) (dragProgress * state.duration).toLong() else state.currentPosition
 
+    Box(Modifier.fillMaxWidth()) {
+    // Blurred album art behind everything (blur is a no-op before Android 12,
+    // the dark gradient keeps it readable either way).
+    AlbumArt(
+        uri = state.currentSong?.albumArtUri,
+        shape = RoundedCornerShape(0.dp),
+        modifier = Modifier
+            .matchParentSize()
+            .blur(60.dp)
+            .graphicsLayer { alpha = 0.55f },
+    )
+    Box(
+        Modifier
+            .matchParentSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(NightBlack.copy(alpha = 0.35f), NightBlack.copy(alpha = 0.85f), NightBlack)
+                )
+            )
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -171,7 +204,7 @@ private fun FullPlayerContent(
             )
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onOpenQueue) {
-                Icon(Icons.Default.QueueMusic, contentDescription = "Queue", tint = TextSecondary)
+                Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue", tint = TextSecondary)
             }
         }
 
@@ -228,25 +261,34 @@ private fun FullPlayerContent(
         Spacer(Modifier.height(36.dp))
 
         // ── Song info ───────────────────────────────────────────────────────
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.Start,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = state.currentSong?.title ?: "",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = state.currentSong?.artist ?: "",
-                style = MaterialTheme.typography.bodyLarge,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = state.currentSong?.title ?: "",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee(),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = state.currentSong?.artist ?: "",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            HeartButton(
+                isFavorite = isFavorite,
+                onClick = onToggleFavorite,
+                size = 28.dp,
+                inactiveTint = Color.White.copy(alpha = 0.7f),
             )
         }
 
@@ -303,17 +345,25 @@ private fun FullPlayerContent(
             // Play / Pause — big filled circle
             FilledIconButton(
                 onClick = onTogglePlayPause,
-                modifier = Modifier.size(68.dp),
+                modifier = Modifier.size(72.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = Purple300,
                     contentColor = Color(0xFF1A0040),
                 ),
             ) {
-                Icon(
-                    imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (state.isPlaying) "Pause" else "Play",
-                    modifier = Modifier.size(34.dp),
-                )
+                if (state.isBuffering && !state.isPlaying) {
+                    CircularProgressIndicator(
+                        color = Color(0xFF1A0040),
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(30.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
             }
             // Skip next
             IconButton(onClick = onSkipNext, enabled = state.hasNext, modifier = Modifier.size(52.dp)) {
@@ -336,6 +386,7 @@ private fun FullPlayerContent(
 
         Spacer(Modifier.height(32.dp))
     }
+    }
 }
 
 // ─── Mini player bar ─────────────────────────────────────────────────────────
@@ -349,36 +400,26 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Color(0xFF111118),
-        shadowElevation = 16.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        color = NightCard,
+        shape = RoundedCornerShape(16.dp),
+        shadowElevation = 12.dp,
     ) {
         Column {
-            // Thin progress line at the very top of the bar
-            LinearProgressIndicator(
-                progress = {
-                    if (state.duration > 0) (state.currentPosition / state.duration.toFloat()).coerceIn(0f, 1f)
-                    else 0f
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp),
-                color = Purple300,
-                trackColor = Color.Transparent,
-            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onOpen)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Album art thumbnail
                 AlbumArt(
                     uri = state.currentSong?.albumArtUri,
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                    modifier = Modifier.size(44.dp),
+                    shape = RoundedCornerShape(10.dp),
                 )
                 Spacer(Modifier.width(12.dp))
                 // Song info
@@ -417,6 +458,21 @@ fun MiniPlayer(
                     )
                 }
             }
+            // Thin progress line along the bottom edge
+            LinearProgressIndicator(
+                progress = {
+                    if (state.duration > 0) (state.currentPosition / state.duration.toFloat()).coerceIn(0f, 1f)
+                    else 0f
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(1.dp)),
+                color = Purple300,
+                trackColor = Color.White.copy(alpha = 0.08f),
+            )
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
