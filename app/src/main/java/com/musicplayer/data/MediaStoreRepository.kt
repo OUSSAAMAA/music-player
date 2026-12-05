@@ -1,5 +1,8 @@
 package com.musicplayer.data
 
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -100,7 +103,7 @@ class MediaStoreRepository @Inject constructor(
                 songs += Song(
                     id          = id,
                     title       = cursor.getString(titleCol) ?: "Unknown",
-                    artist      = cursor.getString(artistCol)?.takeUnless { it == "<unknown>" } ?: "Unknown artist",
+                    artist      = cursor.getString(artistCol)?.takeUnless { it == "<unknown>" }.orEmpty(), // UI shows "Unknown artist"
                     album       = cursor.getString(albumCol) ?: "",
                     duration    = cursor.getLong(durationCol),
                     uri         = ContentUris.withAppendedId(collection, id),
@@ -129,6 +132,9 @@ class MediaStoreRepository @Inject constructor(
     /**
      * Saves an audio stream into the public `Music/MusicPlayer` folder so it shows up in
      * this app's library (and any other music app). [writeTo] copies the bytes.
+     *
+     * Returns the song's MediaStore URI (its id is the library song id), or on Android 8–9
+     * a file URI if the media scan didn't index it.
      */
     suspend fun saveAudio(
         title: String,
@@ -156,9 +162,9 @@ class MediaStoreRepository @Inject constructor(
             try {
                 resolver.openOutputStream(uri)?.use { writeTo(it) }
                     ?: error("Couldn't open the file for writing")
-                // Publishing triggers a media scan, which resets title/artist from the file's
-                // (empty) tags. Re-applying them helps on some Android versions; newer ones
-                // ignore it (title still comes out right because it's the file name).
+                // Publishing triggers a media scan that reads title/artist/cover from the
+                // file's embedded tags (see Mp4TaggingOutputStream). Re-applying the values
+                // covers files without tags (WebM fallback) on Android versions that allow it.
                 resolver.update(uri, ContentValues().apply {
                     put(MediaStore.Audio.Media.IS_PENDING, 0)
                 }, null, null)
@@ -187,8 +193,14 @@ class MediaStoreRepository @Inject constructor(
                 file.delete()
                 throw e
             }
-            MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf(mimeType), null)
-            Uri.fromFile(file)
+            // Wait for the scan so the caller gets the MediaStore id (e.g. to add it to a playlist).
+            withTimeoutOrNull(15_000) {
+                suspendCancellableCoroutine { cont ->
+                    MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf(mimeType)) { _, uri ->
+                        if (cont.isActive) cont.resume(uri)
+                    }
+                }
+            } ?: Uri.fromFile(file)
         }
     }
 

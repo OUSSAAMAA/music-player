@@ -1,6 +1,8 @@
 package com.musicplayer.ui.library
 
 import android.content.IntentSender
+import androidx.annotation.StringRes
+import com.musicplayer.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.musicplayer.data.FavoritesRepository
@@ -20,12 +22,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class SortOrder(val label: String) {
-    TITLE("Title"),
-    ARTIST("Artist"),
-    ALBUM("Album"),
-    DATE_ADDED("Date added"),
-    DURATION("Duration"),
+enum class SortOrder(@StringRes val label: Int) {
+    TITLE(R.string.sort_title),
+    ARTIST(R.string.sort_artist),
+    ALBUM(R.string.sort_album),
+    DATE_ADDED(R.string.sort_date_added),
+    DURATION(R.string.sort_duration),
 }
 
 sealed interface LibraryEvent {

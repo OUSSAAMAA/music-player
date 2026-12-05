@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مشغّل الموسيقى</string>
+
+    <!-- Tabs -->
+    <string name="tab_library">المكتبة</string>
+    <string name="tab_favorites">المفضلة</string>
+    <string name="tab_playlists">القوائم</string>
+    <string name="tab_download">تنزيل</string>
+
+    <!-- Common -->
+    <string name="cancel">إلغاء</string>
+    <string name="delete">حذف</string>
+    <string name="create">إنشاء</string>
+    <string name="back">رجوع</string>
+    <string name="close">إغلاق</string>
+    <string name="remove">إزالة</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="clear">مسح</string>
+    <string name="paste">لصق</string>
+    <string name="play">تشغيل</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="shuffle">عشوائي</string>
+    <string name="next">التالي</string>
+    <string name="previous">السابق</string>
+    <string name="repeat">تكرار</string>
+    <string name="queue">قائمة الانتظار</string>
+    <string name="add">إضافة</string>
+    <string name="add_count">إضافة (%1$s)</string>
+    <string name="unknown_artist">فنان غير معروف</string>
+    <string name="add_to_favorites">إضافة إلى المفضلة</string>
+    <string name="remove_from_favorites">إزالة من المفضلة</string>
+    <plurals name="songs_count">
+        <item quantity="zero">لا توجد أغانٍ</item>
+        <item quantity="one">أغنية واحدة</item>
+        <item quantity="two">أغنيتان</item>
+        <item quantity="few">%1$s أغانٍ</item>
+        <item quantity="many">%1$s أغنية</item>
+        <item quantity="other">%1$s أغنية</item>
+    </plurals>
+
+    <!-- Library -->
+    <string name="n_selected">تم تحديد %1$s</string>
+    <string name="cancel_selection">إلغاء التحديد</string>
+    <string name="search">بحث</string>
+    <string name="close_search">إغلاق البحث</string>
+    <string name="clear_search">مسح البحث</string>
+    <string name="search_hint">أغانٍ، فنانون، ألبومات…</string>
+    <string name="select_all">تحديد الكل</string>
+    <string name="add_to_playlist">إضافة إلى قائمة تشغيل</string>
+    <string name="new_playlist">قائمة تشغيل جديدة</string>
+    <string name="sort">ترتيب</string>
+    <string name="sort_by">ترتيب حسب</string>
+    <string name="sort_title">العنوان</string>
+    <string name="sort_artist">الفنان</string>
+    <string name="sort_album">الألبوم</string>
+    <string name="sort_date_added">تاريخ الإضافة</string>
+    <string name="sort_duration">المدة</string>
+    <string name="library_empty_title">لا توجد موسيقى بعد</string>
+    <string name="library_empty_hint">انسخ الأغاني إلى هاتفك، أو نزّل الصوت من رابط يوتيوب.</string>
+    <string name="download_from_youtube">تنزيل من يوتيوب</string>
+    <string name="no_results">لا توجد نتائج</string>
+    <string name="no_results_hint">لا شيء يطابق «%1$s»</string>
+
+    <!-- Favorites -->
+    <string name="favorites_subtitle">الأغاني التي أعجبتك</string>
+    <string name="favorites_empty_title">لا توجد مفضلات بعد</string>
+    <string name="favorites_empty_hint">اضغط على ♡ بجانب أي أغنية أو في المشغّل لحفظها هنا.</string>
+
+    <!-- Playlists -->
+    <string name="playlists_empty_title">لا توجد قوائم تشغيل بعد</string>
+    <string name="playlists_empty_hint">اضغط + لإنشاء قائمة</string>
+    <string name="delete_playlist">حذف قائمة التشغيل</string>
+    <string name="delete_playlist_message">سيتم حذف «%1$s» نهائيًا.</string>
+    <string name="playlist_name_hint">الاسم (اختياري)</string>
+    <string name="playlist_default_name">قائمة تشغيل %1$s</string>
+    <string name="add_songs">إضافة أغانٍ</string>
+    <string name="playlist_empty_title">لا توجد أغانٍ بعد</string>
+    <string name="playlist_empty_hint">اضغط + لإضافة أغانٍ</string>
+
+    <!-- Player -->
+    <string name="now_playing_header">قيد التشغيل</string>
+    <string name="now_playing">قيد التشغيل الآن</string>
+    <string name="up_next">التالي</string>
+    <string name="queue_empty">قائمة الانتظار فارغة</string>
+    <string name="error_cant_play">تعذّر تشغيل «%1$s»</string>
+    <string name="error_player_unavailable">المشغّل غير متاح، حاول مرة أخرى</string>
+
+    <!-- Download -->
+    <string name="download_title">تنزيل</string>
+    <string name="download_subtitle">ابحث في يوتيوب أو الصق رابطًا — تُحفظ الأغاني في مكتبتك مع صورة الغلاف</string>
+    <string name="download_audio">تنزيل الصوت</string>
+    <string name="download_tip">نصيحة: في تطبيق يوتيوب اضغط مشاركة ← %1$s</string>
+    <string name="downloads_header">التنزيلات</string>
+    <string name="clear_finished">مسح المكتملة</string>
+    <string name="status_waiting">في الانتظار…</string>
+    <string name="status_fetching">جارٍ جلب معلومات الفيديو…</string>
+    <string name="status_downloading">جارٍ التنزيل…</string>
+    <string name="status_downloading_percent">جارٍ التنزيل %1$s%%</string>
+    <string name="status_saved">تم الحفظ في Music/%1$s</string>
+    <string name="error_not_youtube">لا يبدو هذا رابط يوتيوب</string>
+    <string name="toast_only_youtube">يمكن تنزيل روابط يوتيوب فقط</string>
+    <string name="toast_downloading">جارٍ تنزيل الصوت…</string>
+    <string name="err_age_restricted">فيديو مقيّد بالعمر — لا يمكن تنزيله</string>
+    <string name="err_geo_blocked">غير متاح في بلدك</string>
+    <string name="err_unavailable">الفيديو غير متاح (خاص أو محذوف أو للأعضاء فقط)</string>
+    <string name="err_rate_limited">يوتيوب يحظر الطلبات حاليًا، حاول لاحقًا</string>
+    <string name="err_network">خطأ في الشبكة</string>
+    <string name="err_network_detail">خطأ في الشبكة: %1$s</string>
+    <string name="err_generic">فشل التنزيل</string>
+
+    <!-- Settings -->
+    <string name="language">اللغة</string>
+    <string name="language_system">لغة الجهاز</string>
+
+    <!-- Sleep timer -->
+    <string name="sleep_timer">مؤقت النوم</string>
+    <plurals name="minutes_count">
+        <item quantity="zero">%1$s دقيقة</item>
+        <item quantity="one">دقيقة واحدة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">%1$s دقائق</item>
+        <item quantity="many">%1$s دقيقة</item>
+        <item quantity="other">%1$s دقيقة</item>
+    </plurals>
+    <string name="sleep_timer_end_of_song">نهاية الأغنية الحالية</string>
+    <string name="sleep_timer_off">إيقاف المؤقت</string>
+    <string name="sleep_timer_after_song">يتوقف بعد هذه الأغنية</string>
+    <string name="sleep_timer_remaining">يتوقف بعد %1$s</string>
+
+    <!-- Home-screen widget -->
+    <string name="widget_description">الأغنية الحالية مع أزرار التحكم</string>
+    <string name="widget_nothing_playing">لا شيء قيد التشغيل</string>
+    <string name="widget_tap_to_open">اضغط لفتح التطبيق</string>
+
+    <!-- YouTube search & playlists -->
+    <string name="search_or_paste">ابحث عن أغنية أو الصق رابطًا</string>
+    <string name="filter_songs">أغانٍ</string>
+    <string name="filter_videos">فيديوهات</string>
+    <string name="open_playlist">فتح قائمة التشغيل</string>
+    <string name="search_results">النتائج</string>
+    <string name="downloaded">تم التنزيل</string>
+    <string name="error_type_or_paste">اكتب اسم أغنية أو الصق رابط يوتيوب</string>
+    <string name="loading_playlist">جارٍ تحميل قائمة التشغيل…</string>
+    <string name="playlist_empty_or_private">قائمة التشغيل هذه فارغة أو خاصة</string>
+    <string name="save_as_app_playlist">حفظها أيضًا كقائمة تشغيل في التطبيق</string>
+    <string name="download_all">تنزيل الكل (%1$s)</string>
+
+    <!-- Download notifications -->
+    <string name="notification_channel_downloads">التنزيلات</string>
+    <string name="notification_downloading">جارٍ تنزيل %1$s من %2$s</string>
+    <string name="cancel_all">إلغاء الكل</string>
+    <plurals name="notification_downloaded">
+        <item quantity="zero">لم يتم تنزيل أي أغنية</item>
+        <item quantity="one">تم تنزيل أغنية واحدة</item>
+        <item quantity="two">تم تنزيل أغنيتين</item>
+        <item quantity="few">تم تنزيل %1$s أغانٍ</item>
+        <item quantity="many">تم تنزيل %1$s أغنية</item>
+        <item quantity="other">تم تنزيل %1$s أغنية</item>
+    </plurals>
+    <plurals name="notification_failed">
+        <item quantity="zero">لا تنزيلات فاشلة</item>
+        <item quantity="one">فشل تنزيل واحد</item>
+        <item quantity="two">فشل تنزيلان</item>
+        <item quantity="few">فشلت %1$s تنزيلات</item>
+        <item quantity="many">فشل %1$s تنزيلًا</item>
+        <item quantity="other">فشل %1$s تنزيل</item>
+    </plurals>
+
+    <!-- Smart lists -->
+    <string name="smart_recently_added">أضيفت مؤخرًا</string>
+    <string name="smart_most_played">الأكثر تشغيلًا</string>
+    <string name="smart_recently_played">شُغّلت مؤخرًا</string>
+    <string name="smart_empty_title">لا شيء هنا بعد</string>
+    <string name="smart_empty_added">تظهر هنا الأغاني التي تضيفها أو تنزّلها</string>
+    <string name="smart_empty_played">شغّل بعض الموسيقى وستظهر هنا</string>
+    <string name="your_playlists">قوائم التشغيل الخاصة بك</string>
+</resources>

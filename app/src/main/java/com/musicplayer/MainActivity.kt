@@ -1,12 +1,20 @@
 package com.musicplayer
 
+import com.musicplayer.ui.playlists.SmartListScreen
+import com.musicplayer.data.youtube.SharedLinkResult
+import com.musicplayer.data.youtube.DownloadService
+import com.musicplayer.ui.settings.LanguageSheet
+import com.musicplayer.ui.player.PlayerMessage
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.annotation.StringRes
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -78,18 +86,21 @@ import javax.inject.Inject
 @Serializable object PlaylistsRoute
 @Serializable object DownloadRoute
 @Serializable data class PlaylistDetailRoute(val playlistId: Long)
+@Serializable data class SmartListRoute(val list: String) // SmartList name
 
-private data class TopLevelTab(val route: Any, val label: String, val icon: ImageVector)
+private data class TopLevelTab(val route: Any, @StringRes val label: Int, val icon: ImageVector)
 
 private val tabs = listOf(
-    TopLevelTab(LibraryRoute, "Library", Icons.Default.LibraryMusic),
-    TopLevelTab(FavoritesRoute, "Favorites", Icons.Default.Favorite),
-    TopLevelTab(PlaylistsRoute, "Playlists", Icons.AutoMirrored.Filled.PlaylistPlay),
-    TopLevelTab(DownloadRoute, "Download", Icons.Default.Download),
+    TopLevelTab(LibraryRoute, R.string.tab_library, Icons.Default.LibraryMusic),
+    TopLevelTab(FavoritesRoute, R.string.tab_favorites, Icons.Default.Favorite),
+    TopLevelTab(PlaylistsRoute, R.string.tab_playlists, Icons.AutoMirrored.Filled.PlaylistPlay),
+    TopLevelTab(DownloadRoute, R.string.tab_download, Icons.Default.Download),
 )
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+// AppCompatActivity (not ComponentActivity) so the in-app language switch works on every
+// Android version via AppCompatDelegate.setApplicationLocales().
+class MainActivity : AppCompatActivity() {
 
     // Activity-scoped so the permission callback can refresh the same instance
     // that LibraryScreen uses.
@@ -128,6 +139,8 @@ class MainActivity : ComponentActivity() {
                 val favoriteIds by playerViewModel.favoriteIds.collectAsStateWithLifecycle()
                 var showFullPlayer by rememberSaveable { mutableStateOf(false) }
                 var showQueue by rememberSaveable { mutableStateOf(false) }
+                var showLanguage by rememberSaveable { mutableStateOf(false) }
+                val context = LocalContext.current
                 val snackbarHostState = remember { SnackbarHostState() }
 
                 val navBackStack by navController.currentBackStackEntryAsState()
@@ -141,8 +154,12 @@ class MainActivity : ComponentActivity() {
                 }
 
                 LaunchedEffect(playerState.error) {
-                    playerState.error?.let {
-                        snackbarHostState.showSnackbar(it)
+                    playerState.error?.let { message ->
+                        val text = when (message) {
+                            is PlayerMessage.CantPlay -> context.getString(R.string.error_cant_play, message.title)
+                            PlayerMessage.Unavailable -> context.getString(R.string.error_player_unavailable)
+                        }
+                        snackbarHostState.showSnackbar(text)
                         playerViewModel.clearError()
                     }
                 }
@@ -181,10 +198,11 @@ class MainActivity : ComponentActivity() {
                                     NavigationBarItem(
                                         selected = selected,
                                         onClick = { navController.navigateToTab(tab.route) },
-                                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                        icon = { Icon(tab.icon, contentDescription = stringResource(tab.label)) },
                                         label = {
                                             Text(
-                                                tab.label,
+                                                stringResource(tab.label),
+                                                maxLines = 1,
                                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                             )
                                         },
@@ -214,6 +232,7 @@ class MainActivity : ComponentActivity() {
                                 onSongClick = onPlay,
                                 onShuffleAll = onShuffle,
                                 onOpenDownloads = { navController.navigateToTab(DownloadRoute) },
+                                onOpenSettings = { showLanguage = true },
                                 currentSongId = currentSongId,
                                 isPlaying = playerState.isPlaying,
                             )
@@ -231,10 +250,22 @@ class MainActivity : ComponentActivity() {
                                 onPlaylistClick = { id ->
                                     navController.navigate(PlaylistDetailRoute(id))
                                 },
+                                onSmartListClick = { list ->
+                                    navController.navigate(SmartListRoute(list.name))
+                                },
                             )
                         }
                         composable<DownloadRoute> {
                             DownloadScreen()
+                        }
+                        composable<SmartListRoute> {
+                            SmartListScreen(
+                                onBack = { navController.popBackStack() },
+                                onSongClick = onPlay,
+                                onShuffleAll = onShuffle,
+                                currentSongId = currentSongId,
+                                isPlaying = playerState.isPlaying,
+                            )
                         }
                         composable<PlaylistDetailRoute> {
                             PlaylistDetailScreen(
@@ -259,7 +290,12 @@ class MainActivity : ComponentActivity() {
                         onOpenQueue = { showQueue = true },
                         isFavorite = currentSong.id in favoriteIds,
                         onToggleFavorite = { playerViewModel.toggleFavorite(currentSong) },
+                        onSetSleepTimer = playerViewModel::setSleepTimer,
                     )
+                }
+
+                if (showLanguage) {
+                    LanguageSheet(onDismiss = { showLanguage = false })
                 }
 
                 if (showQueue) {
@@ -280,17 +316,27 @@ class MainActivity : ComponentActivity() {
         handleShareIntent(intent)
     }
 
-    /** "Share → Music Player" from YouTube: start downloading and show the Download tab. */
+    /**
+     * "Share → Music Player" from YouTube: start downloading (a playlist is shown on the
+     * Download tab for confirmation). Also opens the Download tab from its notification.
+     */
     private fun handleShareIntent(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-        val url = downloads.extractUrl(text)
-        if (url == null || !downloads.enqueue(url)) {
-            Toast.makeText(this, "Only YouTube video links can be downloaded", Toast.LENGTH_LONG).show()
-            return
+        when (intent?.action) {
+            DownloadService.ACTION_OPEN_DOWNLOADS -> openDownloadsRequest++
+            Intent.ACTION_SEND -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+                when (downloads.handleSharedText(text)) {
+                    SharedLinkResult.VIDEO_QUEUED ->
+                        Toast.makeText(this, R.string.toast_downloading, Toast.LENGTH_SHORT).show()
+                    SharedLinkResult.PLAYLIST -> Unit // the Download tab shows it
+                    SharedLinkResult.NOT_SUPPORTED -> {
+                        Toast.makeText(this, R.string.toast_only_youtube, Toast.LENGTH_LONG).show()
+                        return
+                    }
+                }
+                openDownloadsRequest++
+            }
         }
-        Toast.makeText(this, "Downloading audio…", Toast.LENGTH_SHORT).show()
-        openDownloadsRequest++
     }
 }
 

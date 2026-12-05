@@ -1,5 +1,13 @@
 package com.musicplayer.ui.playlists
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.clickable
+import com.musicplayer.data.SmartList
+import com.musicplayer.ui.components.defaultPlaylistName
+import com.musicplayer.ui.components.songCountText
+import com.musicplayer.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -69,12 +77,15 @@ import com.musicplayer.ui.theme.TextSecondary
 @Composable
 fun PlaylistsScreen(
     onPlaylistClick: (Long) -> Unit,
+    onSmartListClick: (SmartList) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PlaylistsViewModel = hiltViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val smartCounts by viewModel.smartCounts.collectAsStateWithLifecycle()
     var showCreate by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Playlist?>(null) }
+    val newPlaylistName = defaultPlaylistName()
 
     Scaffold(
         modifier = modifier,
@@ -83,7 +94,7 @@ fun PlaylistsScreen(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0),
-                title = { Text("Playlists", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.tab_playlists), fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = NightBlack,
                     titleContentColor = Color.White,
@@ -96,58 +107,78 @@ fun PlaylistsScreen(
                 containerColor = Purple300,
                 contentColor = Color(0xFF1A0040),
             ) {
-                Icon(Icons.Default.Add, contentDescription = "New playlist")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.new_playlist))
             }
         },
     ) { padding ->
-        if (playlists.isEmpty()) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.PlaylistPlay,
-                        contentDescription = null,
-                        tint = TextSecondary,
-                        modifier = Modifier.size(64.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text("No playlists yet", color = TextSecondary)
-                    Text(
-                        "Tap + to create one",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary.copy(alpha = 0.6f),
-                    )
+        LazyColumn(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "smart") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SmartList.entries.forEach { list ->
+                        SmartListCard(
+                            list = list,
+                            count = smartCounts[list],
+                            onClick = { onSmartListClick(list) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
-        } else {
-            LazyColumn(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                item { Spacer(Modifier.height(4.dp)) }
+            item(key = "mine") {
+                Text(
+                    stringResource(R.string.your_playlists),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                )
+            }
+            if (playlists.isEmpty()) {
+                item(key = "empty") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.PlaylistPlay,
+                            contentDescription = null,
+                            tint = TextSecondary,
+                            modifier = Modifier.size(56.dp),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(stringResource(R.string.playlists_empty_title), color = TextSecondary)
+                        Text(
+                            stringResource(R.string.playlists_empty_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary.copy(alpha = 0.6f),
+                        )
+                    }
+                }
+            } else {
                 items(playlists, key = { it.id }) { playlist ->
                     PlaylistCard(
                         playlist = playlist,
                         onClick = { onPlaylistClick(playlist.id) },
                         onDelete = { deleteTarget = playlist },
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
-                item { Spacer(Modifier.height(80.dp)) }
             }
+            item { Spacer(Modifier.height(80.dp)) }
         }
     }
 
     if (showCreate) {
         CreatePlaylistDialog(
             onConfirm = { name ->
-                viewModel.createPlaylist(name)
+                viewModel.createPlaylist(name, newPlaylistName)
                 showCreate = false
             },
             onDismiss = { showCreate = false },
@@ -158,10 +189,10 @@ fun PlaylistsScreen(
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             containerColor = NightCard,
-            title = { Text("Delete playlist", color = Color.White) },
+            title = { Text(stringResource(R.string.delete_playlist), color = Color.White) },
             text = {
                 Text(
-                    "\"${target.name}\" will be permanently deleted.",
+                    stringResource(R.string.delete_playlist_message, target.name),
                     color = TextSecondary,
                 )
             },
@@ -170,12 +201,12 @@ fun PlaylistsScreen(
                     viewModel.deletePlaylist(target)
                     deleteTarget = null
                 }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.cancel), color = TextSecondary)
                 }
             },
         )
@@ -188,9 +219,10 @@ private fun PlaylistCard(
     playlist: Playlist,
     onClick: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onDelete),
         shape = RoundedCornerShape(14.dp),
@@ -227,7 +259,7 @@ private fun PlaylistCard(
                     maxLines = 1,
                 )
                 Text(
-                    "${playlist.songCount} songs",
+                    songCountText(playlist.songCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
@@ -235,7 +267,7 @@ private fun PlaylistCard(
             IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Default.Delete,
-                    contentDescription = "Delete",
+                    contentDescription = stringResource(R.string.delete),
                     tint = TextSecondary,
                     modifier = Modifier.size(20.dp),
                 )
@@ -255,12 +287,12 @@ private fun CreatePlaylistDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = NightCard,
-        title = { Text("New playlist", color = Color.White) },
+        title = { Text(stringResource(R.string.new_playlist), color = Color.White) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                placeholder = { Text("Name (optional)", color = TextSecondary) },
+                placeholder = { Text(stringResource(R.string.playlist_name_hint), color = TextSecondary) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onConfirm(name.trim()) }),
@@ -279,13 +311,48 @@ private fun CreatePlaylistDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(name.trim()) }) {
-                Text("Create", color = Purple300)
+                Text(stringResource(R.string.create), color = Purple300)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextSecondary)
+                Text(stringResource(R.string.cancel), color = TextSecondary)
             }
         },
     )
+}
+
+/** Automatic list (Recently added / Most played / Recently played). */
+@Composable
+private fun SmartListCard(
+    list: SmartList,
+    count: Int?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Brush.linearGradient(listOf(Purple700.copy(alpha = 0.55f), NightSurface)))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+    ) {
+        Icon(list.icon, contentDescription = null, tint = Purple300, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.height(18.dp))
+        Text(
+            stringResource(list.title),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            maxLines = 2,
+            minLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            if (count == null) " " else songCountText(count),
+            style = MaterialTheme.typography.labelSmall,
+            color = TextSecondary,
+            maxLines = 1,
+        )
+    }
 }

@@ -1,5 +1,13 @@
 package com.musicplayer.ui.player
 
+import com.musicplayer.player.SleepTimerState
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.filled.Bedtime
+import com.musicplayer.ui.components.displayArtist
+import com.musicplayer.ui.components.capsLetterSpacing
+import com.musicplayer.ui.components.ForceLtr
+import com.musicplayer.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -90,6 +98,7 @@ fun NowPlayingSheet(
     onOpenQueue: () -> Unit,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
+    onSetSleepTimer: (Int) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -118,6 +127,7 @@ fun NowPlayingSheet(
             onOpenQueue = onOpenQueue,
             isFavorite = isFavorite,
             onToggleFavorite = onToggleFavorite,
+            onSetSleepTimer = onSetSleepTimer,
         )
     }
 }
@@ -136,6 +146,7 @@ private fun FullPlayerContent(
     onOpenQueue: () -> Unit,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
+    onSetSleepTimer: (Int) -> Unit,
 ) {
     // Vinyl rotation — continues from where it stopped when paused
     val rotation = remember { Animatable(0f) }
@@ -148,6 +159,15 @@ private fun FullPlayerContent(
                 )
             }
         }
+    }
+
+    var showSleepTimer by remember { mutableStateOf(false) }
+    if (showSleepTimer) {
+        SleepTimerSheet(
+            state = state.sleepTimer,
+            onSet = onSetSleepTimer,
+            onDismiss = { showSleepTimer = false },
+        )
     }
 
     var isDragging by remember { mutableStateOf(false) }
@@ -193,18 +213,26 @@ private fun FullPlayerContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.ExpandMore, contentDescription = "Close", tint = TextSecondary)
+                Icon(Icons.Default.ExpandMore, contentDescription = stringResource(R.string.close), tint = TextSecondary)
             }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "NOW PLAYING",
-                style = MaterialTheme.typography.labelMedium,
-                letterSpacing = 2.sp,
-                color = TextSecondary,
-            )
-            Spacer(Modifier.weight(1f))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = stringResource(R.string.now_playing_header),
+                    style = MaterialTheme.typography.labelMedium,
+                    letterSpacing = capsLetterSpacing(2.sp),
+                    color = TextSecondary,
+                )
+                SleepTimerChip(state.sleepTimer, onClick = { showSleepTimer = true })
+            }
+            IconButton(onClick = { showSleepTimer = true }) {
+                Icon(
+                    if (state.sleepTimer == SleepTimerState.Off) Icons.Outlined.Bedtime else Icons.Default.Bedtime,
+                    contentDescription = stringResource(R.string.sleep_timer),
+                    tint = if (state.sleepTimer == SleepTimerState.Off) TextSecondary else Purple300,
+                )
+            }
             IconButton(onClick = onOpenQueue) {
-                Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue", tint = TextSecondary)
+                Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = stringResource(R.string.queue), tint = TextSecondary)
             }
         }
 
@@ -277,7 +305,7 @@ private fun FullPlayerContent(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = state.currentSong?.artist ?: "",
+                    text = state.currentSong?.displayArtist().orEmpty(),
                     style = MaterialTheme.typography.bodyLarge,
                     color = TextSecondary,
                     maxLines = 1,
@@ -294,6 +322,8 @@ private fun FullPlayerContent(
 
         Spacer(Modifier.height(28.dp))
 
+        // Seek bar + controls stay left-to-right in Arabic (time runs left → right).
+        ForceLtr {
         // ── Seek bar ────────────────────────────────────────────────────────
         Slider(
             value = sliderProgress.coerceIn(0f, 1f),
@@ -329,7 +359,7 @@ private fun FullPlayerContent(
             IconButton(onClick = onToggleShuffle) {
                 Icon(
                     Icons.Default.Shuffle,
-                    contentDescription = "Shuffle",
+                    contentDescription = stringResource(R.string.shuffle),
                     tint = if (state.shuffleEnabled) Purple300 else TextSecondary,
                 )
             }
@@ -337,7 +367,7 @@ private fun FullPlayerContent(
             IconButton(onClick = onSkipPrevious, enabled = state.hasPrevious, modifier = Modifier.size(52.dp)) {
                 Icon(
                     Icons.Default.SkipPrevious,
-                    contentDescription = "Previous",
+                    contentDescription = stringResource(R.string.previous),
                     tint = if (state.hasPrevious) Color.White else TextSecondary,
                     modifier = Modifier.size(36.dp),
                 )
@@ -360,7 +390,7 @@ private fun FullPlayerContent(
                 } else {
                     Icon(
                         imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+                        contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
                         modifier = Modifier.size(34.dp),
                     )
                 }
@@ -369,7 +399,7 @@ private fun FullPlayerContent(
             IconButton(onClick = onSkipNext, enabled = state.hasNext, modifier = Modifier.size(52.dp)) {
                 Icon(
                     Icons.Default.SkipNext,
-                    contentDescription = "Next",
+                    contentDescription = stringResource(R.string.next),
                     tint = if (state.hasNext) Color.White else TextSecondary,
                     modifier = Modifier.size(36.dp),
                 )
@@ -378,11 +408,12 @@ private fun FullPlayerContent(
             IconButton(onClick = onCycleRepeat) {
                 Icon(
                     imageVector = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                    contentDescription = "Repeat",
+                    contentDescription = stringResource(R.string.repeat),
                     tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) Purple300 else TextSecondary,
                 )
             }
         }
+        } // ForceLtr
 
         Spacer(Modifier.height(32.dp))
     }
@@ -433,7 +464,7 @@ fun MiniPlayer(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = state.currentSong?.artist ?: "",
+                        text = state.currentSong?.displayArtist().orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                         maxLines = 1,
@@ -444,7 +475,7 @@ fun MiniPlayer(
                 IconButton(onClick = onTogglePlayPause) {
                     Icon(
                         imageVector = if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+                        contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
                         tint = Color.White,
                         modifier = Modifier.size(28.dp),
                     )
@@ -452,13 +483,14 @@ fun MiniPlayer(
                 IconButton(onClick = onSkipNext, enabled = state.hasNext) {
                     Icon(
                         Icons.Default.SkipNext,
-                        contentDescription = "Next",
+                        contentDescription = stringResource(R.string.next),
                         tint = if (state.hasNext) Color.White else TextSecondary,
                         modifier = Modifier.size(28.dp),
                     )
                 }
             }
-            // Thin progress line along the bottom edge
+            // Thin progress line along the bottom edge (left-to-right in every language)
+            ForceLtr {
             LinearProgressIndicator(
                 progress = {
                     if (state.duration > 0) (state.currentPosition / state.duration.toFloat()).coerceIn(0f, 1f)
@@ -472,6 +504,7 @@ fun MiniPlayer(
                 color = Purple300,
                 trackColor = Color.White.copy(alpha = 0.08f),
             )
+            }
             Spacer(Modifier.height(4.dp))
         }
     }

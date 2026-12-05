@@ -1,12 +1,16 @@
 package com.musicplayer.ui.player
 
+import androidx.media3.common.util.UnstableApi
+import com.musicplayer.player.toMediaItem
+import com.musicplayer.player.SleepTimerState
+import com.musicplayer.player.SleepTimer
+import com.musicplayer.player.EXTRA_DURATION
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -46,9 +50,18 @@ data class PlayerState(
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val queue: List<Song> = emptyList(),
     val currentIndex: Int = 0,
-    val error: String? = null,
+    val error: PlayerMessage? = null,
+    val sleepTimer: SleepTimerState = SleepTimerState.Off,
 )
 
+/** One-off messages for the snackbar; the UI turns them into localized text. */
+sealed interface PlayerMessage {
+    data class CantPlay(val title: String) : PlayerMessage
+    data object Unavailable : PlayerMessage
+}
+
+// UnstableApi: MediaController.sessionExtras (sleep timer state).
+@androidx.annotation.OptIn(UnstableApi::class)
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -77,7 +90,7 @@ class PlayerViewModel @Inject constructor(
 
         override fun onPlayerError(error: PlaybackException) {
             val ctrl = controller ?: return
-            _state.update { it.copy(error = "Can't play \"${it.currentSong?.title ?: "song"}\"") }
+            _state.update { it.copy(error = PlayerMessage.CantPlay(it.currentSong?.title.orEmpty())) }
             // Skip the broken file instead of leaving the player stuck.
             if (ctrl.hasNextMediaItem()) {
                 ctrl.seekToNextMediaItem()
@@ -119,6 +132,10 @@ class PlayerViewModel @Inject constructor(
         val token = SessionToken(context, ComponentName(context, MusicService::class.java))
         val ctrl = MediaController.Builder(context, token)
             .setListener(object : MediaController.Listener {
+                override fun onExtrasChanged(controller: MediaController, extras: android.os.Bundle) {
+                    _state.update { it.copy(sleepTimer = SleepTimerState.from(extras)) }
+                }
+
                 override fun onDisconnected(controller: MediaController) {
                     // Service died — next command will reconnect.
                     if (this@PlayerViewModel.controller === controller) {
@@ -132,6 +149,7 @@ class PlayerViewModel @Inject constructor(
         ctrl.addListener(playerListener)
         controller = ctrl
         syncFrom(ctrl)
+        _state.update { it.copy(sleepTimer = SleepTimerState.from(ctrl.sessionExtras)) }
         return ctrl
     }
 
@@ -144,7 +162,7 @@ class PlayerViewModel @Inject constructor(
                 // One retry — the service may have been mid-restart.
                 delay(300)
                 runCatching { awaitController() }.getOrElse {
-                    _state.update { s -> s.copy(error = "Player unavailable, please try again") }
+                    _state.update { s -> s.copy(error = PlayerMessage.Unavailable) }
                     return@launch
                 }
             }
@@ -237,6 +255,11 @@ class PlayerViewModel @Inject constructor(
 
     fun clearError() = _state.update { it.copy(error = null) }
 
+    /** Minutes until playback fades out; [SleepTimer.END_OF_SONG] or [SleepTimer.OFF]. */
+    fun setSleepTimer(minutes: Int) = withController {
+        it.sendCustomCommand(SleepTimer.command, SleepTimer.args(minutes))
+    }
+
     // ── State sync ──────────────────────────────────────────────────────────
 
     private fun syncFrom(player: Player) {
@@ -263,7 +286,7 @@ class PlayerViewModel @Inject constructor(
         // Fallback for items queued by a previous app session (service outlived the UI).
         id = mediaId.toLongOrNull() ?: -1L,
         title = mediaMetadata.title?.toString() ?: "Unknown",
-        artist = mediaMetadata.artist?.toString() ?: "Unknown artist",
+        artist = mediaMetadata.artist?.toString().orEmpty(),
         album = mediaMetadata.albumTitle?.toString() ?: "",
         duration = mediaMetadata.extras?.getLong(EXTRA_DURATION) ?: 0L,
         uri = localConfiguration?.uri ?: requestMetadata.mediaUri ?: Uri.EMPTY,
@@ -293,25 +316,7 @@ class PlayerViewModel @Inject constructor(
     }
 }
 
-private const val EXTRA_DURATION = "duration"
-
 private val Song.mediaId: String get() = id.toString()
-
-private fun Song.toMediaItem(): MediaItem =
-    MediaItem.Builder()
-        .setMediaId(mediaId)
-        .setUri(uri)
-        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setAlbumTitle(album)
-                .setArtworkUri(albumArtUri)
-                .setExtras(android.os.Bundle().apply { putLong(EXTRA_DURATION, duration) })
-                .build()
-        )
-        .build()
 
 private suspend fun <T> ListenableFuture<T>.await(): T = suspendCancellableCoroutine { cont ->
     addListener({
@@ -328,5 +333,6 @@ private suspend fun <T> ListenableFuture<T>.await(): T = suspendCancellableCorou
 
 fun formatDuration(ms: Long): String {
     val totalSeconds = ms / 1000
-    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+    // Locale.ROOT: same digits everywhere, matching the song counts.
+    return String.format(java.util.Locale.ROOT, "%d:%02d", totalSeconds / 60, totalSeconds % 60)
 }

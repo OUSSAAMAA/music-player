@@ -35,11 +35,9 @@ class PlaylistRepository @Inject constructor(
             }
         }
 
-    suspend fun createPlaylist(name: String): Long {
-        val finalName = name.ifBlank {
-            val count = dao.getPlaylistCount()
-            "Playlist ${count + 1}"
-        }
+    /** [defaultName] builds the name for an unnamed playlist from its number, e.g. "Playlist 3". */
+    suspend fun createPlaylist(name: String, defaultName: (Int) -> String = { "Playlist $it" }): Long {
+        val finalName = name.ifBlank { defaultName(dao.getPlaylistCount() + 1) }
         return dao.insertPlaylist(PlaylistEntity(name = finalName))
     }
 
@@ -48,6 +46,10 @@ class PlaylistRepository @Inject constructor(
     suspend fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>) {
         songIds.forEach { dao.addSongToPlaylist(PlaylistSongEntity(playlistId, it)) }
     }
+
+    /** Adds one song at an explicit position: songs are ordered by [order] (oldest first). */
+    suspend fun addSongAt(playlistId: Long, songId: Long, order: Long) =
+        dao.addSongToPlaylist(PlaylistSongEntity(playlistId, songId, addedAt = order))
 
     suspend fun removeSongFromPlaylist(playlistId: Long, songId: Long) =
         dao.removeSongFromPlaylist(playlistId, songId)

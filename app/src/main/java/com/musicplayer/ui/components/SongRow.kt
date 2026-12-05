@@ -1,5 +1,7 @@
 package com.musicplayer.ui.components
 
+import com.musicplayer.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -68,6 +70,7 @@ fun SongRow(
     isSelected: Boolean = false,
     isSelectionMode: Boolean = false,
 ) {
+    val artist = song.displayArtist()
     val rowBg by animateColorAsState(
         targetValue = when {
             isSelected -> Purple300.copy(alpha = 0.14f)
@@ -104,7 +107,7 @@ fun SongRow(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = buildString {
-                    append(song.artist)
+                    append(artist)
                     if (song.duration > 0) append("  ·  ").append(formatDuration(song.duration))
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -152,7 +155,7 @@ fun HeartButton(
         ) { fav ->
             Icon(
                 imageVector = if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                contentDescription = if (fav) "Remove from favorites" else "Add to favorites",
+                contentDescription = stringResource(if (fav) R.string.remove_from_favorites else R.string.add_to_favorites),
                 tint = if (fav) FavoriteRed else inactiveTint,
                 modifier = Modifier.size(size),
             )
@@ -207,7 +210,7 @@ fun PlayShuffleHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = if (songCount == 1) "1 song" else "$songCount songs",
+            text = songCountText(songCount),
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,
             modifier = Modifier.weight(1f),
@@ -219,7 +222,7 @@ fun PlayShuffleHeader(
         ) {
             Icon(Icons.Default.Shuffle, null, tint = Purple300, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Shuffle", color = Purple300)
+            Text(stringResource(R.string.shuffle), color = Purple300)
         }
         Spacer(Modifier.width(8.dp))
         Button(
@@ -229,7 +232,7 @@ fun PlayShuffleHeader(
         ) {
             Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Play", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.play), fontWeight = FontWeight.SemiBold)
         }
     }
 }

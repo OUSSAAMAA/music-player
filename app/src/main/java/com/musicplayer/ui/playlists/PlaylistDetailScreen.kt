@@ -1,5 +1,8 @@
 package com.musicplayer.ui.playlists
 
+import com.musicplayer.ui.components.displayArtist
+import com.musicplayer.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -92,7 +95,7 @@ fun PlaylistDetailScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.back),
                             tint = Color.White,
                         )
                     }
@@ -109,7 +112,7 @@ fun PlaylistDetailScreen(
                 containerColor = Purple300,
                 contentColor = Color(0xFF1A0040),
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add songs")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_songs))
             }
         },
     ) { padding ->
@@ -128,9 +131,9 @@ fun PlaylistDetailScreen(
                         modifier = Modifier.size(56.dp),
                     )
                     Spacer(Modifier.height(12.dp))
-                    Text("No songs yet", color = TextSecondary)
+                    Text(stringResource(R.string.playlist_empty_title), color = TextSecondary)
                     Text(
-                        "Tap + to add songs",
+                        stringResource(R.string.playlist_empty_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary.copy(alpha = 0.6f),
                     )
@@ -170,7 +173,7 @@ fun PlaylistDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Add songs",
+                    stringResource(R.string.add_songs),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White,
@@ -181,7 +184,7 @@ fun PlaylistDetailScreen(
                     enabled = pickedIds.isNotEmpty(),
                 ) {
                     Text(
-                        if (pickedIds.isEmpty()) "Add" else "Add (${pickedIds.size})",
+                        if (pickedIds.isEmpty()) stringResource(R.string.add) else stringResource(R.string.add_count, pickedIds.size.toString()),
                         color = if (pickedIds.isEmpty()) TextSecondary else Purple300,
                     )
                 }
@@ -219,7 +222,7 @@ fun PlaylistDetailScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                song.artist,
+                                song.displayArtist(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary,
                                 maxLines = 1,
@@ -283,7 +286,7 @@ private fun PlaylistSongRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                song.artist,
+                song.displayArtist(),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
                 maxLines = 1,
@@ -299,7 +302,7 @@ private fun PlaylistSongRow(
         IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
             Icon(
                 Icons.Default.RemoveCircleOutline,
-                contentDescription = "Remove",
+                contentDescription = stringResource(R.string.remove),
                 tint = TextSecondary,
                 modifier = Modifier.size(18.dp),
             )

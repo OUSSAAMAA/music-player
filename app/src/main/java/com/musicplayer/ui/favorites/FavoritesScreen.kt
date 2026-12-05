@@ -1,5 +1,7 @@
 package com.musicplayer.ui.favorites
 
+import com.musicplayer.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,13 +82,13 @@ fun FavoritesScreen(
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(
-                        "Favorites",
+                        stringResource(R.string.tab_favorites),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
                     Text(
-                        "Songs you've hearted",
+                        stringResource(R.string.favorites_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary,
                     )
@@ -100,8 +102,8 @@ fun FavoritesScreen(
             }
             list.isEmpty() -> EmptyState(
                 icon = Icons.Default.Favorite,
-                title = "No favorites yet",
-                hint = "Tap the ♡ next to any song, or in the player, to save it here.",
+                title = stringResource(R.string.favorites_empty_title),
+                hint = stringResource(R.string.favorites_empty_hint),
             )
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 item(key = "header") {

@@ -1,5 +1,10 @@
 package com.musicplayer.ui.player
 
+import com.musicplayer.ui.components.displayArtist
+import com.musicplayer.ui.components.capsLetterSpacing
+import com.musicplayer.ui.components.songCountText
+import com.musicplayer.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -74,14 +79,14 @@ fun QueueSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Queue",
+                    stringResource(R.string.queue),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    "${state.queue.size} songs",
+                    songCountText(state.queue.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
@@ -96,13 +101,13 @@ fun QueueSheet(
                         .height(160.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Queue is empty", color = TextSecondary)
+                    Text(stringResource(R.string.queue_empty), color = TextSecondary)
                 }
             } else {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
                     // "Now Playing" section
                     item {
-                        QueueSectionLabel("Now playing")
+                        QueueSectionLabel(stringResource(R.string.now_playing))
                     }
                     item {
                         val song = state.queue.getOrNull(state.currentIndex)
@@ -119,7 +124,7 @@ fun QueueSheet(
                     // "Up next" section
                     val upNext = state.queue.drop(state.currentIndex + 1)
                     if (upNext.isNotEmpty()) {
-                        item { QueueSectionLabel("Up next") }
+                        item { QueueSectionLabel(stringResource(R.string.up_next)) }
                         itemsIndexed(upNext, key = { i, song -> "${state.currentIndex + 1 + i}_${song.id}" }) { i, song ->
                             val queueIndex = state.currentIndex + 1 + i
                             QueueRow(
@@ -145,7 +150,7 @@ private fun QueueSectionLabel(label: String) {
         label.uppercase(),
         style = MaterialTheme.typography.labelSmall,
         color = TextSecondary,
-        letterSpacing = androidx.compose.ui.unit.TextUnit(1.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+        letterSpacing = capsLetterSpacing(),
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
     )
 }
@@ -200,7 +205,7 @@ private fun QueueRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                song.artist,
+                song.displayArtist(),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
                 maxLines = 1,
@@ -218,7 +223,7 @@ private fun QueueRow(
             IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
                 Icon(
                     Icons.Default.Close,
-                    contentDescription = "Remove",
+                    contentDescription = stringResource(R.string.remove),
                     tint = TextSecondary,
                     modifier = Modifier.size(16.dp),
                 )
